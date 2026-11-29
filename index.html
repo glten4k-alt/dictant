@@ -293,7 +293,7 @@ function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++){d[i]=[i]}
 function noArt(t){return t.replace(/\b(a|an|the)\b/g,' ').replace(/\s+/g,' ').trim()}
 function grade(v){var al=answers(qs.cur.e);if(al.indexOf(v)>-1)return{r:'ok'};
  for(var i=0;i<al.length;i++){if(noArt(v)===noArt(al[i])&&noArt(al[i]))return{r:'near',m:'Почти: проверь артикли (a, the).'}}
- for(var j=0;j<al.length;j++){if(al[j].length>=4&&lev(v,al[j])===1)return{r:'near',m:'Почти: ошибка в одной букве.'}}
+ for(var j=0;j<al.length;j++){if(al[j].length>=4&&lev(v,al[j])===1){var d=al[j].length-v.length;return{r:'near',m:'Почти: '+(d===1?'не хватает одной буквы':(d===-1?'одна буква лишняя':'одна буква не та'))+'.'}}}
  return{r:'bad'}}
 function show(ok,given,near){
  var c=$('card'),v=$('verdict');c.className='card '+(ok?'ok':(near?'near':'bad'));
