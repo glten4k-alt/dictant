@@ -31,7 +31,7 @@ function lmsg(v,a){var d=a.length-v.length;return d===1?'не хватает о�
 var g=document.getElementById('g'),C=[];
 function upd(){var ok=C.filter(function(o){return o.st==='ok'}).length;document.getElementById('cnt').textContent='Верно: '+ok+' из '+C.length}
 function chk(o){var v=norm(o.i.value);if(!v){o.k.className='k';o.m.textContent='';return}
- var r=grade(v,o.e);o.tries++;if(r.r!=='ok')o.typed.push(o.i.value.trim());
+ var r=grade(v,o.e);if(o.st==='ok'&&r.r==='ok')return;if(r.r!=='ok'&&o.typed.length&&o.typed[o.typed.length-1]===o.i.value.trim())return;o.tries++;if(r.r!=='ok')o.typed.push(o.i.value.trim());
  o.st=r.r;o.k.className='k '+r.r;if(r.r==='ok')say(o.e,1);o.m.textContent=r.r==='ok'?'Верно':r.m;upd();save()}
 var WL=[];try{WL=JSON.parse(root.getAttribute('data-w')||'[]')}catch(e){}
 if(!WL.length)WL=window.W||[];
