@@ -34,10 +34,10 @@ function upd(){var ok=C.filter(function(o){return o.st==='ok'}).length;document.
 function chk(o){var v=norm(o.i.value);if(!v){o.k.className='k';o.m.textContent='';return}
  var r=grade(v,o.e);if(o.st==='ok'&&r.r==='ok')return;if(r.r!=='ok'&&o.typed.length&&o.typed[o.typed.length-1]===o.i.value.trim())return;o.tries++;if(r.r!=='ok')o.typed.push(o.i.value.trim());
  o.st=r.r;o.k.className='k '+r.r;if(r.r==='ok')say(o.e,1);o.m.textContent=r.r==='ok'?'Верно':r.m;if(r.r==='ok'&&(o.tries>1||o.gaveUp)&&!o.pn)startPen(o);upd();save()}
-// 04.12 (Глеб): штраф — если слово не с 1-й попытки или смотрел ответ, написать его ещё 3 раза по памяти; каждый верный раз озвучивается
+// 04.12 (Глеб): штраф — смотрел ответ: написать ещё 3 раза по памяти; 05.12: сам исправил ошибку без «Показать» — 1 раз. Каждый верный раз озвучивается
 var PEN=3;
 function penShow(o){o.pen.hidden=false;var left=o.pn-o.pd;if(left<=0){o.pl.textContent='Штраф выполнен: '+o.pn+' из '+o.pn;o.pi.hidden=true;o.pm.textContent='';o.pen.className='pen done'}else o.pl.textContent='Штраф: напиши ещё '+left+(left===1?' раз':' раза')+' по памяти ('+o.pd+'/'+o.pn+')'}
-function startPen(o){o.pn=PEN;o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
+function startPen(o){o.pn=o.gaveUp?PEN:1;o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
 function penChk(o){var v=norm(o.pi.value);if(!v)return;var r=grade(v,o.e);if(r.r==='ok'){o.pd++;o.pi.value='';o.pm.textContent='';say(o.e,1);penShow(o);if(o.pd<o.pn)setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}else o.pm.textContent=r.m;save()}
 var WL=[];try{WL=JSON.parse(root.getAttribute('data-w')||'[]')}catch(e){}
 if(!WL.length)WL=window.W||[];
