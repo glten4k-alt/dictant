@@ -12,10 +12,11 @@ var css='.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr)
 '.ok .m{color:var(--text-success)}.nr .m{color:var(--text-warning)}.bad .m{color:var(--text-danger)}'+
 '.fam{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:6px}.fh{font-size:12px;color:var(--text-muted)}.fam .n{display:none}.fam .k{padding:.5rem .6rem;border-radius:10px}.fam .k:not(.ok):not(.nr):not(.bad){background:none;border-color:transparent}.fam .r{font-size:15px;margin:0 0 6px}.fam .s{margin-top:4px;min-height:0}'+
 '.pen{margin-top:8px;padding-top:8px;border-top:0.5px dashed var(--border)}.pl{font-size:13px;color:var(--text-muted);margin-bottom:6px}.pen input{width:100%}.pen.done .pl{color:var(--text-success)}.pm{font-size:13px;color:var(--text-danger)}'+
+'.endb{margin-top:8px;padding-top:12px;border-top:0.5px solid var(--border)}.endh{font-size:14px;font-weight:500}'+
 '.e{font-weight:500;color:var(--text-accent)}.t{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.c{font-size:13px;color:var(--text-muted)}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 var root=document.getElementById('app')||document.body;var AUTO=!!(root.getAttribute&&root.getAttribute('data-sound')==='1');
-root.innerHTML='<div class="t"><button id="all">Проверить все</button><button id="send">Отправить итог в чат ↗</button><span class="c" id="cnt"></span></div><div class="g" id="g"></div>';
+root.innerHTML='<div class="t"><button id="all">Проверить все</button><button id="send">Отправить итог в чат ↗</button><span class="c" id="cnt"></span></div><div class="g" id="g"></div><div class="endb" id="endb" hidden><div class="endh">Ещё раз в конце круга — слова, на которые смотрел ответ. По памяти, без подсказки.</div><div class="g" id="eg"></div></div>';
 var VOICE=null;
 function pickVoice(){try{var vs=speechSynthesis.getVoices().filter(function(v){return /^en[-_](GB|US)/i.test(v.lang)});var best=vs.filter(function(v){return /premium|enhanced/i.test(v.name)});VOICE=(best[0]||vs.filter(function(v){return /^en[-_]GB/i.test(v.lang)})[0]||vs[0])||null}catch(e){}}
 try{if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}}catch(e){}
@@ -30,21 +31,33 @@ function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++)d[i]=[i];f
 function grade(v,e){var al=answers(e);if(al.indexOf(v)>-1)return{r:'ok'};for(var i=0;i<al.length;i++)if(noArt(v)===noArt(al[i])&&noArt(al[i]))return{r:'nr',m:'Почти: проверь артикли.'};for(var j=0;j<al.length;j++)if(al[j].length>=4&&lev(v,al[j])===1)return{r:'nr',m:'Почти: '+lmsg(v,al[j])+'.'};for(var q=0;q<al.length;q++)if(al[q].length>=6&&lev(v,al[q])===2){var d2=al[q].length-v.length;return{r:'bad',m:d2===2?'Неверно: не хватает двух букв':(d2===-2?'Неверно: две буквы лишние':'Неверно: две буквы не так')}}return{r:'bad',m:'Неверно'}}
 function lmsg(v,a){var d=a.length-v.length;return d===1?'не хватает одной буквы':(d===-1?'одна буква лишняя':'одна буква не та')}
 var g=document.getElementById('g'),C=[];
-function upd(){var ok=C.filter(function(o){return o.st==='ok'}).length;document.getElementById('cnt').textContent='Верно: '+ok+' из '+C.length}
+function upd(){var ok=C.filter(function(o){return o.st==='ok'}).length;document.getElementById('cnt').textContent='Верно: '+ok+' из '+C.length;if(typeof endVis==='function')endVis()}
 function chk(o){var v=norm(o.i.value);if(!v){o.k.className='k';o.m.textContent='';return}
  var r=grade(v,o.e);if(o.st==='ok'&&r.r==='ok')return;if(r.r!=='ok'&&o.typed.length&&o.typed[o.typed.length-1]===o.i.value.trim())return;o.tries++;if(r.r!=='ok')o.typed.push(o.i.value.trim());
  o.st=r.r;o.k.className='k '+r.r;if(r.r==='ok')say(o.e,1);o.m.textContent=r.r==='ok'?'Верно':r.m;if(r.r==='ok'&&(o.tries>1||o.gaveUp)&&!o.pn)startPen(o);upd();save()}
-// 04.12 (Глеб): штраф — смотрел ответ: написать ещё 3 раза по памяти; 05.12: сам исправил ошибку без «Показать» — 1 раз. Каждый верный раз озвучивается
-var PEN=3;
-function penShow(o){o.pen.hidden=false;var left=o.pn-o.pd;if(left<=0){o.pl.textContent='Штраф выполнен: '+o.pn+' из '+o.pn;o.pi.hidden=true;o.pm.textContent='';o.pen.className='pen done'}else o.pl.textContent='Штраф: напиши ещё '+left+(left===1?' раз':' раза')+' по памяти ('+o.pd+'/'+o.pn+')'}
-function startPen(o){o.pn=o.gaveUp?PEN:1;o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
+// Штраф (Глеб 04.12, изменено 05.12): после ошибки или «Показать» — написать слово ещё 1 раз по памяти (ответ прячется, верный раз озвучивается).
+// Если смотрел ответ — слово ещё раз спрашивается в конце круга, когда все карточки пройдены (повтор с паузой полезнее трёх раз подряд).
+var PEN=1,END={},ENDO=[];
+function addEnd(o,sv){if(END[o.id])return END[o.id];var k=document.createElement('div');k.className='k';
+ k.innerHTML='<div class="n"></div><div class="r"></div><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="по памяти"><div class="s"><span class="m"></span><button class="sh">Показать</button><button class="sp" title="Произнести">🔊</button><span class="e"></span></div>';
+ k.children[0].textContent='№'+o.id+' · ещё раз';k.children[1].textContent=o.ru;
+ var e={o:o,k:k,i:k.querySelector('input'),m:k.querySelector('.m'),sh:k.querySelector('.e'),tries:0,typed:[],st:'',gaveUp:false};
+ e.i.addEventListener('keydown',function(ev){if(ev.key==='Enter')endChk(e)});
+ k.querySelector('.sp').onclick=function(){say(o.e)};
+ k.querySelector('.sh').onclick=function(){if(e.sh.textContent){e.sh.textContent=''}else{e.sh.textContent=o.e;say(o.e,1);if(!e.gaveUp)e.typed.push('[смотрел]');e.gaveUp=true}save()};
+ if(sv){e.tries=sv.t||0;e.typed=sv.y||[];e.st=sv.s||'';e.gaveUp=!!sv.g;e.i.value=sv.v||'';if(e.st){k.className='k '+e.st;e.m.textContent=e.st==='ok'?'Верно':''}}
+ document.getElementById('eg').appendChild(k);END[o.id]=e;ENDO.push(o.id);endVis();return e}
+function endChk(e){var v=norm(e.i.value);if(!v||e.st==='ok')return;var r=grade(v,e.o.e);if(r.r!=='ok'&&e.typed.length&&e.typed[e.typed.length-1]===e.i.value.trim())return;e.tries++;if(r.r!=='ok')e.typed.push(e.i.value.trim());e.st=r.r;e.k.className='k '+r.r;if(r.r==='ok')say(e.o.e,1);e.m.textContent=r.r==='ok'?'Верно':r.m;save()}
+function endVis(){var b=document.getElementById('endb');if(!b)return;var done=C.length&&C.every(function(c){return c.st==='ok'||c.gaveUp||c.tries>0});b.hidden=!(ENDO.length&&done)}
+function penShow(o){o.pen.hidden=false;var left=o.pn-o.pd;if(left<=0){o.pl.textContent='Штраф выполнен: '+o.pn+' из '+o.pn;o.pi.hidden=true;o.pm.textContent='';o.pen.className='pen done'}else o.pl.textContent='Штраф: напиши ещё '+left+(left===1?' раз':' раза')+' по памяти ('+o.pd+'/'+o.pn+')'+(END[o.id]?'. И ещё раз — в конце круга':'')}
+function startPen(o){o.pn=1;if(o.gaveUp)addEnd(o);o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
 function penChk(o){var v=norm(o.pi.value);if(!v)return;var r=grade(v,o.e);if(r.r==='ok'){o.pd++;o.pi.value='';o.pm.textContent='';say(o.e,1);penShow(o);if(o.pd<o.pn)setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}else o.pm.textContent=r.m;save()}
 var WL=[];try{WL=JSON.parse(root.getAttribute('data-w')||'[]')}catch(e){}
 if(!WL.length)WL=window.W||[];
 var SK='cards:'+(function(t){var h=0;for(var i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0}return h})(JSON.stringify(WL)),SAVED={};
 function stor(){try{return window.localStorage}catch(e){try{return window.sessionStorage}catch(e2){return null}}}
 try{var ss=stor();SAVED=JSON.parse((ss&&ss.getItem(SK))||'{}')||{}}catch(e){SAVED={}}
-function save(){try{var ss=stor();if(!ss)return;var o={};C.forEach(function(c){o[c.id]={v:c.i.value,t:c.tries,y:c.typed,s:c.st,g:c.gaveUp,p:c.peekAt,h:!!c.sh.textContent,m:c.m.textContent,pn:c.pn,pd:c.pd}});ss.setItem(SK,JSON.stringify(o))}catch(e){}}
+function save(){try{var ss=stor();if(!ss)return;var o={};C.forEach(function(c){o[c.id]={v:c.i.value,t:c.tries,y:c.typed,s:c.st,g:c.gaveUp,p:c.peekAt,h:!!c.sh.textContent,m:c.m.textContent,pn:c.pn,pd:c.pd}});var en={};ENDO.forEach(function(id){var e=END[id];en[id]={t:e.tries,y:e.typed,s:e.st,g:e.gaveUp,v:e.i.value}});o._end=en;o._endo=ENDO;ss.setItem(SK,JSON.stringify(o))}catch(e){}}
 function mk(x,par){var k=document.createElement('div');k.className='k';
  k.innerHTML='<div class="n"></div><div class="r"></div><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="по-английски"><div class="s"><span class="m"></span><button class="sh">Показать</button><button class="sp" title="Произнести">🔊</button><span class="e"></span></div><div class="pen" hidden><div class="pl"></div><input class="pi" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ещё раз по памяти"><div class="pm"></div></div>';
  k.children[0].textContent='№'+x[0];k.children[1].textContent=x[1];
@@ -56,7 +69,8 @@ function mk(x,par){var k=document.createElement('div');k.className='k';
  var sv=SAVED[x[0]];if(sv){o.i.value=sv.v||'';o.tries=sv.t||0;o.typed=sv.y||[];o.st=sv.s||'';o.gaveUp=!!sv.g;o.peekAt=sv.p==null?-1:sv.p;if(sv.h)o.sh.textContent=x[2];if(o.st)o.k.className='k '+o.st;o.m.textContent=sv.m||'';if(sv.pn){o.pn=sv.pn;o.pd=sv.pd||0;o.i.disabled=true;penShow(o)}}
  par.appendChild(k);C.push(o);rec(String(x[2]).trim())}
 WL.forEach(function(x){if(Array.isArray(x[2])){var f=document.createElement('div');f.className='fam';var h=document.createElement('div');h.className='fh';h.textContent='№'+x[0]+' · семья слов';f.appendChild(h);x[2].forEach(function(e,j){mk([x[0]+'.'+(j+1),x[1][j],e],f)});g.appendChild(f)}else mk(x,g)});
-document.getElementById('all').onclick=function(){C.forEach(chk)};
+(SAVED._endo||[]).forEach(function(id){var c=C.filter(function(x){return x.id===id})[0];if(c)addEnd(c,(SAVED._end||{})[id])});endVis();
+document.getElementById('all').onclick=function(){C.forEach(chk);ENDO.forEach(function(id){endChk(END[id])})};
 document.getElementById('send').onclick=function(){
  C.forEach(function(o){if(o.i.value.trim()&&o.tries===0)chk(o)});
  var d=new Date(),p=function(n){return(n<10?'0':'')+n};
@@ -64,6 +78,7 @@ document.getElementById('send').onclick=function(){
  C.forEach(function(o){var s=o.st==='ok'?(o.tries===1?'верно с 1-й попытки':'верно с '+o.tries+'-й попытки'):(o.tries?'не закрыто ('+(o.st==='nr'?'почти':'ошибка')+')':'не отвечал');
   if(o.gaveUp)s+=o.peekAt>0?', смотрел ответ после '+o.peekAt+'-й попытки':', смотрел ответ сразу, до попыток';
   var line='№'+o.id+' '+o.e+' ('+o.ru+'): '+s;if(o.typed.length)line+='; писал: '+o.typed.join(' | ');if(o.pn)line+='; штраф '+o.pd+'/'+o.pn;L.push(line)});
+ if(ENDO.length){L.push('Ещё раз в конце круга:');ENDO.forEach(function(id){var e=END[id];if(e.i.value.trim()&&!e.tries)endChk(e);var s=e.st==='ok'?(e.tries===1?'верно с 1-й попытки':'верно с '+e.tries+'-й попытки'):(e.tries?'не закрыто':'не дошёл');if(e.gaveUp)s+=', смотрел ответ';var line='№'+id+' '+e.o.e+': '+s;if(e.typed.length)line+='; писал: '+e.typed.join(' | ');L.push(line)})}
  if(window.sendPrompt)sendPrompt(L.join('\n'))};
 upd();
 })();
