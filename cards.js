@@ -58,7 +58,8 @@ function addEnd(o,sv){if(END[o.id])return END[o.id];var k=document.createElement
 function endChk(e){var v=norm(e.i.value);if(!v||e.st==='ok')return;var r=grade(v,e.o.e);if(r.r!=='ok'&&e.typed.length&&e.typed[e.typed.length-1]===e.i.value.trim())return;e.tries++;if(r.r!=='ok')e.typed.push(e.i.value.trim());e.st=r.r;e.k.className='k '+r.r;if(r.r==='ok')say(e.o.e,1);e.m.textContent=r.r==='ok'?'Верно':r.m;save()}
 function endVis(){var b=document.getElementById('endb');if(!b)return;var done=C.length&&C.every(function(c){return c.st==='ok'||c.gaveUp||c.tries>0});b.hidden=!(ENDO.length&&done);if(!b.hidden&&typeof fitAll==='function')fitAll()}
 function penShow(o){o.pen.hidden=false;var left=o.pn-o.pd;if(left<=0){o.pl.textContent='Штраф выполнен: '+o.pn+' из '+o.pn;o.pi.hidden=true;o.pm.textContent='';o.pen.className='pen done'}else o.pl.textContent='Штраф: напиши ещё '+left+(left===1?' раз':' раза')+' по памяти ('+o.pd+'/'+o.pn+')'+(END[o.id]?'. И ещё раз — в конце круга':'')}
-function startPen(o){o.pn=1;if(o.gaveUp)addEnd(o);o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);fit(o.i);fit(o.pi);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
+// 13.12 (просьба Глеба): в блок «Ещё раз в конце круга» идут все слова с ошибкой или подсказкой, не только подсмотренные.
+function startPen(o){o.pn=1;addEnd(o);o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);fit(o.i);fit(o.pi);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
 function penChk(o){var v=norm(o.pi.value);if(!v)return;var r=grade(v,o.e);if(r.r==='ok'){o.pd++;o.pi.value='';fit(o.pi);o.pm.textContent='';say(o.e,1);penShow(o);if(o.pd<o.pn)setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}else o.pm.textContent=r.m;save()}
 var WL=[];try{WL=JSON.parse(root.getAttribute('data-w')||'[]')}catch(e){}
 if(!WL.length)WL=window.W||[];
