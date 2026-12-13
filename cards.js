@@ -16,7 +16,7 @@ var css='.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr)
 '.e{font-weight:500;color:var(--text-accent)}.t{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.c{font-size:13px;color:var(--text-muted)}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 var root=document.getElementById('app')||document.body;var AUTO=!!(root.getAttribute&&root.getAttribute('data-sound')==='1');
-root.innerHTML='<div class="t"><button id="all">Проверить все</button><button id="send">Отправить итог в чат ↗</button><span class="c" id="cnt"></span></div><div class="g" id="g"></div><div class="endb" id="endb" hidden><div class="endh">Ещё раз в конце круга — слова, на которые смотрел ответ. По памяти, без подсказки.</div><div class="g" id="eg"></div></div>';
+root.innerHTML='<div class="t"><button id="all">Проверить все</button><button id="send">Отправить итог в чат ↗</button><span class="c" id="cnt"></span></div><div class="g" id="g"></div><div class="endb" id="endb" hidden><div class="endh">Ещё раз в конце круга — слова, где ошибся или смотрел ответ. По памяти, без подсказки. Если здесь посмотришь ответ — напишешь слово два раза.</div><div class="g" id="eg"></div></div>';
 var VOICE=null;
 // 11.12 (Глеб: длинные фразы не влезали в строку ввода): поле — textarea, растёт по высоте, Enter — проверка.
 // Вид берётся у обычного поля ввода хоста, чтобы не отличалось. Карточки с длинным ответом — на всю ширину.
@@ -49,13 +49,16 @@ var PEN=1,END={},ENDO=[];
 function addEnd(o,sv){if(END[o.id])return END[o.id];var k=document.createElement('div');k.className='k';
  k.innerHTML='<div class="n"></div><div class="r"></div><textarea rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="по памяти"></textarea><div class="s"><span class="m"></span><button class="sh">Показать</button><button class="sp" title="Произнести">🔊</button><span class="e"></span></div>';
  k.children[0].textContent='№'+o.id+' · ещё раз';k.children[1].textContent=o.ru;
- var e={o:o,k:k,i:k.querySelector('textarea'),m:k.querySelector('.m'),sh:k.querySelector('.e'),tries:0,typed:[],st:'',gaveUp:false};
+ var e={o:o,k:k,i:k.querySelector('textarea'),m:k.querySelector('.m'),sh:k.querySelector('.e'),tries:0,typed:[],st:'',gaveUp:false,okc:0};
  e.i.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();endChk(e)}});
  k.querySelector('.sp').onclick=function(){say(o.e)};
- k.querySelector('.sh').onclick=function(){if(e.sh.textContent){e.sh.textContent=''}else{e.sh.textContent=o.e;say(o.e,1);if(!e.gaveUp)e.typed.push('[смотрел]');e.gaveUp=true}save()};
- if(sv){e.tries=sv.t||0;e.typed=sv.y||[];e.st=sv.s||'';e.gaveUp=!!sv.g;e.i.value=sv.v||'';if(e.st){k.className='k '+e.st;e.m.textContent=e.st==='ok'?'Верно':''}}
+ k.querySelector('.sh').onclick=function(){if(e.sh.textContent){e.sh.textContent=''}else{e.sh.textContent=o.e;say(o.e,1);if(!e.gaveUp)e.typed.push('[смотрел]');e.gaveUp=true;if(e.st!=='ok')e.okc=0}save()};
+ if(sv){e.tries=sv.t||0;e.typed=sv.y||[];e.st=sv.s||'';e.gaveUp=!!sv.g;e.okc=sv.c||0;e.i.value=sv.v||'';if(e.st){k.className='k '+e.st;e.m.textContent=e.st==='ok'?'Верно':''}}
  if(isLong(o.e))k.classList.add('wide');document.getElementById('eg').appendChild(k);END[o.id]=e;ENDO.push(o.id);endVis();return e}
-function endChk(e){var v=norm(e.i.value);if(!v||e.st==='ok')return;var r=grade(v,e.o.e);if(r.r!=='ok'&&e.typed.length&&e.typed[e.typed.length-1]===e.i.value.trim())return;e.tries++;if(r.r!=='ok')e.typed.push(e.i.value.trim());e.st=r.r;e.k.className='k '+r.r;if(r.r==='ok')say(e.o.e,1);e.m.textContent=r.r==='ok'?'Верно':r.m;save()}
+// 13.12 (просьба Глеба): если в блоке «Ещё раз» смотрел ответ — после верного ответа написать слово ещё раз по памяти, всего два раза.
+function endChk(e){var v=norm(e.i.value);if(!v||e.st==='ok')return;var r=grade(v,e.o.e);if(r.r!=='ok'&&e.typed.length&&e.typed[e.typed.length-1]===e.i.value.trim())return;if(!e.okc)e.tries++;if(r.r!=='ok')e.typed.push(e.i.value.trim());
+ if(r.r==='ok'){e.okc=(e.okc||0)+1;if(e.gaveUp&&e.okc<2){e.st='';e.k.className='k';say(e.o.e,1);e.sh.textContent='';e.i.value='';fit(e.i);e.m.textContent='Верно. Ты смотрел ответ — напиши ещё раз по памяти (1 из 2)';save();try{e.i.focus()}catch(x){}return}}
+ e.st=r.r;e.k.className='k '+r.r;if(r.r==='ok')say(e.o.e,1);e.m.textContent=r.r==='ok'?(e.gaveUp?'Верно (2 из 2)':'Верно'):r.m;save()}
 function endVis(){var b=document.getElementById('endb');if(!b)return;var done=C.length&&C.every(function(c){return c.st==='ok'||c.gaveUp||c.tries>0});b.hidden=!(ENDO.length&&done);if(!b.hidden&&typeof fitAll==='function')fitAll()}
 function penShow(o){o.pen.hidden=false;var left=o.pn-o.pd;if(left<=0){o.pl.textContent='Штраф выполнен: '+o.pn+' из '+o.pn;o.pi.hidden=true;o.pm.textContent='';o.pen.className='pen done'}else o.pl.textContent='Штраф: напиши ещё '+left+(left===1?' раз':' раза')+' по памяти ('+o.pd+'/'+o.pn+')'+(END[o.id]?'. И ещё раз — в конце круга':'')}
 // 13.12 (просьба Глеба): в блок «Ещё раз в конце круга» идут все слова с ошибкой или подсказкой, не только подсмотренные.
@@ -66,7 +69,7 @@ if(!WL.length)WL=window.W||[];
 var SK='cards:'+(function(t){var h=0;for(var i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0}return h})(JSON.stringify(WL)),SAVED={};
 function stor(){try{return window.localStorage}catch(e){try{return window.sessionStorage}catch(e2){return null}}}
 try{var ss=stor();SAVED=JSON.parse((ss&&ss.getItem(SK))||'{}')||{}}catch(e){SAVED={}}
-function save(){try{var ss=stor();if(!ss)return;var o={};C.forEach(function(c){o[c.id]={v:c.i.value,t:c.tries,y:c.typed,s:c.st,g:c.gaveUp,p:c.peekAt,h:!!c.sh.textContent,m:c.m.textContent,pn:c.pn,pd:c.pd}});var en={};ENDO.forEach(function(id){var e=END[id];en[id]={t:e.tries,y:e.typed,s:e.st,g:e.gaveUp,v:e.i.value}});o._end=en;o._endo=ENDO;ss.setItem(SK,JSON.stringify(o))}catch(e){}}
+function save(){try{var ss=stor();if(!ss)return;var o={};C.forEach(function(c){o[c.id]={v:c.i.value,t:c.tries,y:c.typed,s:c.st,g:c.gaveUp,p:c.peekAt,h:!!c.sh.textContent,m:c.m.textContent,pn:c.pn,pd:c.pd}});var en={};ENDO.forEach(function(id){var e=END[id];en[id]={t:e.tries,y:e.typed,s:e.st,g:e.gaveUp,c:e.okc,v:e.i.value}});o._end=en;o._endo=ENDO;ss.setItem(SK,JSON.stringify(o))}catch(e){}}
 function mk(x,par){var k=document.createElement('div');k.className='k';
  k.innerHTML='<div class="n"></div><div class="r"></div><textarea rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="по-английски"></textarea><div class="s"><span class="m"></span><button class="sh">Показать</button><button class="sp" title="Произнести">🔊</button><span class="e"></span></div><div class="pen" hidden><div class="pl"></div><textarea class="pi" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ещё раз по памяти"></textarea><div class="pm"></div></div>';
  k.children[0].textContent='№'+x[0];k.children[1].textContent=x[1];
@@ -91,7 +94,7 @@ document.getElementById('send').onclick=function(){
  C.forEach(function(o){var s=o.st==='ok'?(o.tries===1?'верно с 1-й попытки':'верно с '+o.tries+'-й попытки'):(o.tries?'не закрыто ('+(o.st==='nr'?'почти':'ошибка')+')':'не отвечал');
   if(o.gaveUp)s+=o.peekAt>0?', смотрел ответ после '+o.peekAt+'-й попытки':', смотрел ответ сразу, до попыток';
   var line='№'+o.id+' '+o.e+' ('+o.ru+'): '+s;if(o.typed.length)line+='; писал: '+o.typed.join(' | ');if(o.pn)line+='; штраф '+o.pd+'/'+o.pn;L.push(line)});
- if(ENDO.length){L.push('Ещё раз в конце круга:');ENDO.forEach(function(id){var e=END[id];if(e.i.value.trim()&&!e.tries)endChk(e);var s=e.st==='ok'?(e.tries===1?'верно с 1-й попытки':'верно с '+e.tries+'-й попытки'):(e.tries?'не закрыто':'не дошёл');if(e.gaveUp)s+=', смотрел ответ';var line='№'+id+' '+e.o.e+': '+s;if(e.typed.length)line+='; писал: '+e.typed.join(' | ');L.push(line)})}
+ if(ENDO.length){L.push('Ещё раз в конце круга:');ENDO.forEach(function(id){var e=END[id];if(e.i.value.trim()&&!e.tries)endChk(e);var s=e.st==='ok'?(e.tries===1?'верно с 1-й попытки':'верно с '+e.tries+'-й попытки'):(e.tries?'не закрыто':'не дошёл');if(e.gaveUp)s+=', смотрел ответ'+(e.st==='ok'?', потом написал по памяти 2 раза':(e.okc?', по памяти 1 из 2':''));var line='№'+id+' '+e.o.e+': '+s;if(e.typed.length)line+='; писал: '+e.typed.join(' | ');L.push(line)})}
  if(window.sendPrompt)sendPrompt(L.join('\n'))};
 upd();
 })();
