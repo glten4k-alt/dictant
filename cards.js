@@ -79,7 +79,11 @@ function mk(x,par){var k=document.createElement('div');k.className='k';
 WL.forEach(function(x){if(Array.isArray(x[2])){var f=document.createElement('div');f.className='fam';var h=document.createElement('div');h.className='fh';h.textContent='№'+x[0]+' · семья слов';f.appendChild(h);x[2].forEach(function(e,j){mk([x[0]+'.'+(j+1),x[1][j],e],f)});if(x[2].some(isLong))f.classList.add('wide');g.appendChild(f)}else mk(x,g)});
 (SAVED._endo||[]).forEach(function(id){var c=C.filter(function(x){return x.id===id})[0];if(c)addEnd(c,(SAVED._end||{})[id])});endVis();fitAll();try{window.addEventListener('resize',fitAll)}catch(e){}
 document.getElementById('all').onclick=function(){C.forEach(chk);ENDO.forEach(function(id){endChk(END[id])})};
+// 13.12: Глеб дважды отправил итог, не дойдя до блока «Ещё раз в конце круга». Первое нажатие при непройденном блоке — напоминание, второе — отправка.
+var WARN=0;
 document.getElementById('send').onclick=function(){
+ var pend=ENDO.filter(function(id){var e=END[id];return e.st!=='ok'&&!e.tries&&!e.gaveUp&&!e.i.value.trim()});
+ if(pend.length&&!WARN){WARN=1;var b=document.getElementById('endb');b.hidden=false;fitAll();var n=pend.length;document.getElementById('cnt').textContent='Внизу ещё '+n+' '+(n===1?'слово':(n<5?'слова':'слов'))+' в блоке «Ещё раз в конце круга». '+(n===1?'Пройди его':'Пройди их')+' или нажми «Отправить» ещё раз.';try{b.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}try{END[pend[0]].i.focus({preventScroll:true})}catch(e){}return}
  C.forEach(function(o){if(o.i.value.trim()&&o.tries===0)chk(o)});
  var d=new Date(),p=function(n){return(n<10?'0':'')+n};
  var L=['Итог диктанта в чате '+p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+', верно '+C.filter(function(o){return o.st==='ok'}).length+' из '+C.length+':'];
