@@ -13,7 +13,8 @@ var css='.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr)
 '.fam{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:6px}.fh{font-size:12px;color:var(--text-muted)}.fam .n{display:none}.fam .k{padding:.5rem .6rem;border-radius:10px}.fam .k:not(.ok):not(.nr):not(.bad){background:none;border-color:transparent}.fam .r{font-size:15px;margin:0 0 6px}.fam .s{margin-top:4px;min-height:0}'+
 '.pen{margin-top:8px;padding-top:8px;border-top:0.5px dashed var(--border)}.pl{font-size:13px;color:var(--text-muted);margin-bottom:6px}.pen.done .pl{color:var(--text-success)}.pm{font-size:13px;color:var(--text-danger)}'+
 '.endb{margin-top:8px;padding-top:12px;border-top:0.5px solid var(--border)}.endh{font-size:14px;font-weight:500}'+
-'.e{font-weight:500;color:var(--text-accent)}.t{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.c{font-size:13px;color:var(--text-muted)}';
+'.e{font-weight:500;color:var(--text-accent)}.t{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.c{font-size:13px;color:var(--text-muted)}'+
+'.k.dn{padding:.6rem 1.25rem;align-self:start}.k.dn textarea,.k.dn .sh,.k.dn .e,.k.dn .pen{display:none}.k.dn .r{margin:2px 0}.k.dn .s{margin-top:2px;min-height:0}.fam .k.dn{padding:.35rem .6rem}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 var root=document.getElementById('app')||document.body;var AUTO=!!(root.getAttribute&&root.getAttribute('data-sound')==='1');
 root.innerHTML='<div class="t"><button id="all">Проверить все</button><button id="send">Отправить итог в чат ↗</button><span class="c" id="cnt"></span></div><div class="g" id="g"></div><div class="endb" id="endb" hidden><div class="endh">Ещё раз в конце круга — слова, где ошибся или смотрел ответ. По памяти, без подсказки. Если здесь посмотришь ответ — напишешь слово два раза.</div><div class="g" id="eg"></div></div>';
@@ -40,9 +41,11 @@ function grade(v,e){var al=answers(e);if(al.indexOf(v)>-1)return{r:'ok'};for(var
 function lmsg(v,a){var d=a.length-v.length;return d===1?'не хватает одной буквы':(d===-1?'одна буква лишняя':'одна буква не та')}
 var g=document.getElementById('g'),C=[];
 function upd(){var ok=C.filter(function(o){return o.st==='ok'}).length;document.getElementById('cnt').textContent='Верно: '+ok+' из '+C.length;if(typeof endVis==='function')endVis()}
-function chk(o){var v=norm(o.i.value);if(!v){o.k.className='k';o.m.textContent='';return}
+// 17.12 (просьба Глеба): пройденная карточка сворачивается — поле ввода, «Показать» и штраф прячутся, остаётся «Верно: слово» и 🔊, чтобы не было визуального шума.
+function dn(o,end){var d=o.st==='ok'&&(end||!o.pn||o.pd>=o.pn);o.k.classList.toggle('dn',d);if(d){var t=(o.i.disabled?'':o.i.value.trim())||String(end?o.o.e:o.e).split(' / ')[0];o.m.textContent=(end&&o.gaveUp?'Верно (2 из 2)':'Верно')+': '+t}}
+function chk(o){var v=norm(o.i.value);if(!v){if(o.st!=='ok'){o.k.className='k'+(isLong(o.e)?' wide':'');o.m.textContent=''}return}
  var r=grade(v,o.e);if(o.st==='ok'&&r.r==='ok')return;if(r.r!=='ok'&&o.typed.length&&o.typed[o.typed.length-1]===o.i.value.trim())return;o.tries++;if(r.r!=='ok')o.typed.push(o.i.value.trim());
- o.st=r.r;o.k.className='k '+r.r;if(r.r==='ok')say(o.e,1);o.m.textContent=r.r==='ok'?'Верно':r.m;if(r.r==='ok'&&(o.tries>1||o.gaveUp)&&!o.pn)startPen(o);upd();save()}
+ o.st=r.r;o.k.className='k '+r.r+(isLong(o.e)?' wide':'');if(r.r==='ok')say(o.e,1);o.m.textContent=r.r==='ok'?'Верно':r.m;if(r.r==='ok'&&(o.tries>1||o.gaveUp)&&!o.pn)startPen(o);dn(o);upd();save()}
 // Штраф (Глеб 04.12, изменено 05.12): после ошибки или «Показать» — написать слово ещё 1 раз по памяти (ответ прячется, верный раз озвучивается).
 // Если смотрел ответ — слово ещё раз спрашивается в конце круга, когда все карточки пройдены (повтор с паузой полезнее трёх раз подряд).
 var PEN=1,END={},ENDO=[];
@@ -53,17 +56,17 @@ function addEnd(o,sv){if(END[o.id])return END[o.id];var k=document.createElement
  e.i.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();endChk(e)}});
  k.querySelector('.sp').onclick=function(){say(o.e)};
  k.querySelector('.sh').onclick=function(){if(e.sh.textContent){e.sh.textContent=''}else{e.sh.textContent=o.e;say(o.e,1);if(!e.gaveUp)e.typed.push('[смотрел]');e.gaveUp=true;if(e.st!=='ok')e.okc=0}save()};
- if(sv){e.tries=sv.t||0;e.typed=sv.y||[];e.st=sv.s||'';e.gaveUp=!!sv.g;e.okc=sv.c||0;e.i.value=sv.v||'';if(e.st){k.className='k '+e.st;e.m.textContent=e.st==='ok'?'Верно':''}}
+ if(sv){e.tries=sv.t||0;e.typed=sv.y||[];e.st=sv.s||'';e.gaveUp=!!sv.g;e.okc=sv.c||0;e.i.value=sv.v||'';if(e.st){k.className='k '+e.st;e.m.textContent=e.st==='ok'?'Верно':'';dn(e,1)}}
  if(isLong(o.e))k.classList.add('wide');document.getElementById('eg').appendChild(k);END[o.id]=e;ENDO.push(o.id);endVis();return e}
 // 13.12 (просьба Глеба): если в блоке «Ещё раз» смотрел ответ — после верного ответа написать слово ещё раз по памяти, всего два раза.
 function endChk(e){var v=norm(e.i.value);if(!v||e.st==='ok')return;var r=grade(v,e.o.e);if(r.r!=='ok'&&e.typed.length&&e.typed[e.typed.length-1]===e.i.value.trim())return;if(!e.okc)e.tries++;if(r.r!=='ok')e.typed.push(e.i.value.trim());
  if(r.r==='ok'){e.okc=(e.okc||0)+1;if(e.gaveUp&&e.okc<2){e.st='';e.k.className='k';say(e.o.e,1);e.sh.textContent='';e.i.value='';fit(e.i);e.m.textContent='Верно. Ты смотрел ответ — напиши ещё раз по памяти (1 из 2)';save();try{e.i.focus()}catch(x){}return}}
- e.st=r.r;e.k.className='k '+r.r;if(r.r==='ok')say(e.o.e,1);e.m.textContent=r.r==='ok'?(e.gaveUp?'Верно (2 из 2)':'Верно'):r.m;save()}
+ e.st=r.r;e.k.className='k '+r.r+(isLong(e.o.e)?' wide':'');if(r.r==='ok')say(e.o.e,1);e.m.textContent=r.r==='ok'?(e.gaveUp?'Верно (2 из 2)':'Верно'):r.m;dn(e,1);save()}
 function endVis(){var b=document.getElementById('endb');if(!b)return;var done=C.length&&C.every(function(c){return c.st==='ok'||c.gaveUp||c.tries>0});b.hidden=!(ENDO.length&&done);if(!b.hidden&&typeof fitAll==='function')fitAll()}
 function penShow(o){o.pen.hidden=false;var left=o.pn-o.pd;if(left<=0){o.pl.textContent='Штраф выполнен: '+o.pn+' из '+o.pn;o.pi.hidden=true;o.pm.textContent='';o.pen.className='pen done'}else o.pl.textContent='Штраф: напиши ещё '+left+(left===1?' раз':' раза')+' по памяти ('+o.pd+'/'+o.pn+')'+(END[o.id]?'. И ещё раз — в конце круга':'')}
 // 13.12 (просьба Глеба): в блок «Ещё раз в конце круга» идут все слова с ошибкой или подсказкой, не только подсмотренные.
 function startPen(o){o.pn=1;addEnd(o);o.pd=0;o.i.value='';o.i.disabled=true;penShow(o);fit(o.i);fit(o.pi);setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}
-function penChk(o){var v=norm(o.pi.value);if(!v)return;var r=grade(v,o.e);if(r.r==='ok'){o.pd++;o.pi.value='';fit(o.pi);o.pm.textContent='';say(o.e,1);penShow(o);if(o.pd<o.pn)setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}else o.pm.textContent=r.m;save()}
+function penChk(o){var v=norm(o.pi.value);if(!v)return;var r=grade(v,o.e);if(r.r==='ok'){o.pd++;o.pi.value='';fit(o.pi);o.pm.textContent='';say(o.e,1);penShow(o);dn(o);if(o.pd<o.pn)setTimeout(function(){try{o.pi.focus()}catch(e){}},60)}else o.pm.textContent=r.m;save()}
 var WL=[];try{WL=JSON.parse(root.getAttribute('data-w')||'[]')}catch(e){}
 if(!WL.length)WL=window.W||[];
 var SK='cards:'+(function(t){var h=0;for(var i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0}return h})(JSON.stringify(WL)),SAVED={};
@@ -78,7 +81,7 @@ function mk(x,par){var k=document.createElement('div');k.className='k';
  o.i.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();chk(o)}});o.i.addEventListener('input',save);
  k.querySelector('.sp').onclick=function(){say(x[2])};
  k.querySelector('.sh').onclick=function(){if(o.sh.textContent){o.sh.textContent=''}else{if(o.i.value.trim()&&o.st!=='ok'&&o.typed[o.typed.length-1]!==o.i.value.trim())chk(o);o.sh.textContent=x[2];say(x[2],1);if(!o.gaveUp){o.peekAt=o.tries;o.typed.push('[смотрел]')}o.gaveUp=true}save()};
- var sv=SAVED[x[0]];if(sv){o.i.value=sv.v||'';o.tries=sv.t||0;o.typed=sv.y||[];o.st=sv.s||'';o.gaveUp=!!sv.g;o.peekAt=sv.p==null?-1:sv.p;if(sv.h)o.sh.textContent=x[2];if(o.st)o.k.className='k '+o.st;o.m.textContent=sv.m||'';if(sv.pn){o.pn=sv.pn;o.pd=sv.pd||0;o.i.disabled=true;penShow(o)}}
+ var sv=SAVED[x[0]];if(sv){o.i.value=sv.v||'';o.tries=sv.t||0;o.typed=sv.y||[];o.st=sv.s||'';o.gaveUp=!!sv.g;o.peekAt=sv.p==null?-1:sv.p;if(sv.h)o.sh.textContent=x[2];if(o.st)o.k.className='k '+o.st;o.m.textContent=sv.m||'';if(sv.pn){o.pn=sv.pn;o.pd=sv.pd||0;o.i.disabled=true;penShow(o)}dn(o)}
  if(isLong(x[2]))k.classList.add('wide');par.appendChild(k);C.push(o);rec(String(x[2]).trim())}
 WL.forEach(function(x){if(Array.isArray(x[2])){var f=document.createElement('div');f.className='fam';var h=document.createElement('div');h.className='fh';h.textContent='№'+x[0]+' · семья слов';f.appendChild(h);x[2].forEach(function(e,j){mk([x[0]+'.'+(j+1),x[1][j],e],f)});if(x[2].some(isLong))f.classList.add('wide');g.appendChild(f)}else mk(x,g)});
 (SAVED._endo||[]).forEach(function(id){var c=C.filter(function(x){return x.id===id})[0];if(c)addEnd(c,(SAVED._end||{})[id])});endVis();fitAll();try{window.addEventListener('resize',fitAll)}catch(e){}
